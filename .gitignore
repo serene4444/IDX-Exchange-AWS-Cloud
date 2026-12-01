@@ -11,3 +11,6 @@ training-key.pem
 crash.log
 # Lambda build artifacts
 *.zip
+
+# Internship handbook PDF (internal material, keep local only)
+aws-cloud-engineer-intern-handbook*.pdf

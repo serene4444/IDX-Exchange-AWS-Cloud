@@ -1,0 +1,51 @@
+name: Deploy PropertyLite to ECS
+
+on:
+  push:
+    branches: [main]
+    #   Only app or pipeline changes deploy, so README commits don't fail after teardown.
+    paths:
+      - "propertylite/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch: {} #   adds a "Run workflow" button
+
+env:
+  AWS_REGION: us-east-1
+  ROLE_ARN: arn:aws:iam::604531678534:role/github-actions-deploy-role
+  ECR_REPO: property-api
+  CLUSTER: training-cluster
+  SERVICE: property-api-service
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # lets the job get an OIDC token, which AWS trades for temporary credentials
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          cd propertylite
+          docker build -t "$REGISTRY/$ECR_REPO:latest" -t "$REGISTRY/$ECR_REPO:$GITHUB_SHA" .
+          docker push "$REGISTRY/$ECR_REPO:latest"
+          docker push "$REGISTRY/$ECR_REPO:$GITHUB_SHA"
+
+      - name: Redeploy ECS service
+        run: aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" --force-new-deployment
+
+      #   Without this, the run goes green when the deploy STARTS, even if the new task crashes.
+      - name: Wait for the new task to be running
+        run: aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
