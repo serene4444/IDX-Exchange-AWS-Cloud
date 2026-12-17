@@ -16,14 +16,12 @@ env:
   CLUSTER: training-cluster
   SERVICE: property-api-service
 
-# Debug Lab 10.2 test: permissions at the workflow level only (none on the job).
-permissions:
-  id-token: write
-  contents: read
-
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # lets the job get an OIDC token, which AWS trades for temporary credentials
+      contents: read
 
     steps:
       - uses: actions/checkout@v7
