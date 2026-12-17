@@ -59,7 +59,7 @@ def list_properties():
     city = request.args.get("city")
     if DB_HOST:
         if city:
-            rows = query(f"SELECT {COLUMNS} FROM properties WHERE L_City = %s LIMIT 50", (city,))
+            rows = query(f"SELECT {COLUMNS} FROM propertiez WHERE L_City = %s LIMIT 50", (city,))  # DELIBERATE BUG: blue/green rollback test
         else:
             rows = query(f"SELECT {COLUMNS} FROM properties LIMIT 50")
         return jsonify(rows)
