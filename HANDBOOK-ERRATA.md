@@ -226,7 +226,7 @@ def lambda_handler(event, context):
 
 ## 14. Week 9, Lab 9.1: the Dockerfile doesn't build
 
-**Status:** known Docker behavior; to confirm on first build.
+**Status:** the corrected `./` version built and ran on ECS Fargate on 2026-12-16.
 
 **Problem:** `COPY app.py rets_property_sample.csv .` has two sources. Docker then requires the destination to be a directory ending in `/`, and fails with *"When using COPY with more than one source file, the destination must be a directory and end with a /"*.
 
@@ -234,7 +234,7 @@ def lambda_handler(event, context):
 
 ## 15. Week 9, Lab 9.1: the Terraform has no security group, no logs, and no VPC
 
-**Status:** found while writing the config; to confirm on apply.
+**Status:** the corrected config applied cleanly (24 resources) and `curl :8080/health` returned `{"status":"ok"}` on 2026-12-16.
 
 **Problem:**
 - The service's `network_configuration` has no `security_groups`, so the task gets the VPC's **default** SG, which only allows traffic from members of that same SG. The final `curl` to port 8080 times out.
@@ -288,3 +288,9 @@ def lambda_handler(event, context):
 **Problem:** ECS publishes service-level `AWS/ECS` `CPUUtilization` and `MemoryUtilization` for Fargate services without Container Insights. Container Insights adds the separate `ECS/ContainerInsights` namespace, and it costs extra. So "No data" on this widget more likely means a dimension name or case mismatch, the wrong region, or a time range from before the service existed.
 
 **Fix:** reorder the root causes, and keep Container Insights for task- and container-level metrics.
+
+## 22. Week 9, Lab 9.1: `docker login` to ECR fails on Windows
+
+**Problem:** with Docker Desktop on Windows, `aws ecr get-login-password | docker login --username AWS --password-stdin <registry>` fails with *"error storing credentials - err: exit status 1, out: `The stub received bad data.`"*. Docker Desktop saves registry passwords in Windows Credential Manager, and the ECR token is longer than it accepts. The next `docker push` then fails with `no basic auth credentials`, which looks like an IAM problem but isn't.
+
+**Fix:** add to Common mistakes: *"On Windows, if `docker login` says 'The stub received bad data', use the Amazon ECR credential helper, or a separate `DOCKER_CONFIG` folder whose `config.json` holds the token under `auths`."* The second option is what [week-09/build.sh](./week-09/build.sh) does.

@@ -1,6 +1,6 @@
 # Week 09: Containers & Orchestration (Docker, ECR, ECS Fargate)
 
-**Region:** us-east-1 · **Account:** `604531678534`, through the `intern01` AWS SSO profile · **Date run:** _TODO_ · **Terraform** with AWS provider ~> 5.0
+**Region:** us-east-1 · **Account:** `604531678534`, through the `intern01` AWS SSO profile · **Date run:** 2026-12-16 · **Terraform** with AWS provider ~> 5.0
 
 > Sign in first with `aws sso login --profile intern01`, and start Docker Desktop. Run the scripts from Git Bash.
 
@@ -34,14 +34,20 @@
 
 ## Results
 
-_TODO after running:_
+`terraform apply`: **24 resources added**. `aws ecs wait services-stable` returned right after.
 
 | Check | Result |
 | --- | --- |
-| `describe-services` → `runningCount` | _TODO_ |
-| `list-tasks` shows one RUNNING task | _TODO_ |
-| `curl http://<task-ip>:8080/health` | _TODO_ |
-| `curl http://<task-ip>:8080/properties/R100234` | _TODO_ |
+| `describe-services` → `runningCount` | `1` |
+| `list-tasks` shows one RUNNING task | ✅ `task/training-cluster/8f85c339…`, public IP `54.237.194.156` |
+| `curl http://<task-ip>:8080/health` | `{"status":"ok"}` |
+| `curl http://<task-ip>:8080/properties/R100234` | `{"L_City":"Sacramento","L_ListingID":"R100234","L_SystemPrice":"450000",…}` |
+
+### Problem I hit: `docker login` to ECR fails on Windows
+
+`aws ecr get-login-password | docker login ...` failed with *"error storing credentials ... The stub received bad data"*. Docker Desktop's credential store (`credsStore: desktop`) saves the password in Windows Credential Manager, and the ECR token is too long for it. The push then failed with `no basic auth credentials`.
+
+**Fix used in [build.sh](./build.sh):** a throwaway `DOCKER_CONFIG` folder whose `config.json` already contains the ECR token under `auths`. When the config has `auths`, Docker reads them from the file and never calls Credential Manager. My normal `~/.docker/config.json` is untouched. (`DOCKER_HOST` points at Docker Desktop's engine pipe, because the throwaway config has no `currentContext`.)
 
 Screenshot: _TODO `running-task.png`, the ECS console task page + the curl output_
 

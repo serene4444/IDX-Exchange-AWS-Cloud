@@ -12,8 +12,16 @@ aws ecr describe-repositories --repository-names property-api >/dev/null 2>&1 \
   || aws ecr create-repository --repository-name property-api --tags Key=Project,Value=week-09 >/dev/null
 
 # --- Docker: build from propertylite/ and push :latest ---------------------------------
-# The ECR login token lasts 12 hours. "no basic auth credentials" later means: log in again.
-aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+# On Windows, `docker login` to ECR fails with "The stub received bad data": Docker Desktop
+# saves the token in Windows Credential Manager, and ECR's token is too long for it.
+# Workaround: a throwaway Docker config that already holds the ECR token, so Docker reads it
+# from the file instead (it only falls back to Credential Manager when the file has no auths).
+# The token lasts 12 hours. "no basic auth credentials" later means: run this again.
+export DOCKER_HOST="npipe:////./pipe/dockerDesktopLinuxEngine"   # same engine as Docker Desktop
+export DOCKER_CONFIG="$(mktemp -d)"
+trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+ECR_AUTH=$(printf 'AWS:%s' "$(aws ecr get-login-password)" | base64 -w0)
+printf '{"auths":{"%s":{"auth":"%s"}}}' "$REGISTRY" "$ECR_AUTH" > "$DOCKER_CONFIG/config.json"
 cd "$HERE/../propertylite"          # cd instead of passing a /c/... path to docker.exe
 docker build -t property-api .
 docker tag property-api:latest "$REGISTRY/property-api:latest"
