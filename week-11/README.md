@@ -32,11 +32,11 @@ aws cloudwatch describe-alarms --alarm-names high-cpu-property-api --query "Metr
 | Alarm → `ALARM`, time from load start | `OK → ALARM` at **22:13:29**, about 6.5 min after the load began (22:07) |
 | Alarm → `OK` after the load | `ALARM → OK` at 22:16:29 |
 | SNS actions | All 3 state changes show `Successfully executed action ...:training-alerts` in alarm history |
-| Alarm email received | _TODO: the subscription was still `PendingConfirmation`, so SNS had nowhere to deliver. After confirming, re-test with `set-alarm-state` and screenshot `alarm-email.png`_ |
+| Alarm email received | The subscription was still `PendingConfirmation` during the load test, so those 3 notifications had nowhere to go. After confirming, `set-alarm-state ... ALARM` at 22:29:25 → `Successfully executed action`, email delivered. Screenshot: _TODO `alarm-email.png`_ |
 
 **Why it took 6.5 minutes, not 2:** the first load minute averaged 45% and the second 66% (the task warming up and the minute boundaries). The alarm needs **2 consecutive 1-minute averages > 70%**, which first happened at 22:09–22:10. ECS metrics also reach CloudWatch a couple of minutes late, and the alarm evaluates on its own schedule.
 
-**Container Insights shows something `AWS/ECS` hides:** `ECS/ContainerInsights` `CpuUtilized` peaked at ~199 (CPU *units*, where 256 = the task's 0.25 vCPU), while `AWS/ECS` `CPUUtilization` reported the same load as ~77%.
+**Container Insights shows something `AWS/ECS` hides:** `ECS/ContainerInsights` `CpuUtilized` peaked at ~199 (CPU _units_, where 256 = the task's 0.25 vCPU), while `AWS/ECS` `CPUUtilization` reported the same load as ~77%.
 
 ## Lab 11.2: Cost Explorer + rightsizing
 
@@ -48,6 +48,7 @@ Pulled with `aws ce get-cost-and-usage` (each Cost Explorer API call costs $0.01
 | Dec 1–16 | $0.00 so far | | $0.00 | Today's Fargate, ECR and CloudWatch use isn't posted yet: Cost Explorer can lag up to 24 h |
 
 **Top cost drivers this week, expected once they post:**
+
 1. **Fargate**: 0.25 vCPU + 0.5 GB for about 1 hour, about $0.012/h.
 2. **VPC public IPv4**: the task's public IP at $0.005/h.
 3. **CloudWatch**: the dashboard (3 free per account), 1 alarm (10 free), and Container Insights metrics, which are billed as custom metrics.

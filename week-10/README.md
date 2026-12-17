@@ -75,7 +75,7 @@ This happened for real on the first pipeline run, with no need to break anything
 
 **Lesson:** don't guess what's in the token. CloudTrail records the exact `sub` of every failed `AssumeRoleWithWebIdentity`, and that's the string the trust policy has to match. The IDs are also a security improvement: if this repo were deleted and someone recreated it under the same name, it would get new IDs and couldn't assume the role.
 
-**The handbook's root cause, tested:** I moved `permissions:` to the workflow level only (none on the job) and pushed. [Run 49974098755](https://github.com/serene4444/IDX-Exchange-AWS-Cloud/actions/runs/49974098755) was **green**: workflow-level permissions *do* apply to jobs without their own block. I put the block back on the job anyway, because it gives `id-token: write` to only the job that needs it.
+**The handbook's root cause, tested:** I moved `permissions:` to the workflow level only (none on the job) and pushed. [Run 49974098755](https://github.com/serene4444/IDX-Exchange-AWS-Cloud/actions/runs/49974098755) was **green**: workflow-level permissions _do_ apply to jobs without their own block. I put the block back on the job anyway, because it gives `id-token: write` to only the job that needs it.
 
 ## Cleanup
 

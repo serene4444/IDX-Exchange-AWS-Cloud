@@ -71,7 +71,7 @@ ecr:GetAuthorizationToken action
 
 **Fix:** `terraform apply`. The plan showed `aws_iam_role_policy_attachment.ecs_execution will be created`: the same drift detection as Week 8. A new deployment was stable 171 s later, still returning `{"status":"ok","version":"1.1"}`.
 
-**Lesson:** the Stopped reason names the missing permission and the exact role. "Task failed" isn't the answer. The execution role (what ECS uses to *start* the task) is separate from a task role (what the app uses at runtime), and this error is always the execution role.
+**Lesson:** the Stopped reason names the missing permission and the exact role. "Task failed" isn't the answer. The execution role (what ECS uses to _start_ the task) is separate from a task role (what the app uses at runtime), and this error is always the execution role.
 
 ## EC2 (Week 3) vs Fargate (this week)
 
