@@ -20,10 +20,14 @@ provider "aws" {
   }
 }
 
-#   Your real repo. Case-sensitive: it must match GitHub exactly.
+#   Your real repo, exactly as it appears in the token's "sub" claim. Case-sensitive.
+# GitHub's OIDC token now includes the owner's and repo's numeric IDs ("owner@id/repo@id"),
+# so a deleted-and-recreated repo with the same name can't take over this role.
+# The plain "serene4444/IDX-Exchange-AWS-Cloud" form gave AccessDenied. To see the exact
+# value, look up the failed AssumeRoleWithWebIdentity event in CloudTrail (userIdentity.userName).
 variable "github_repo" {
   type    = string
-  default = "serene4444/IDX-Exchange-AWS-Cloud"
+  default = "serene4444@145931132/IDX-Exchange-AWS-Cloud@1384363457"
 }
 
 data "aws_caller_identity" "current" {}
