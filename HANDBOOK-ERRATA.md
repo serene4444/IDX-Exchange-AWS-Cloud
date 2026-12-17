@@ -243,7 +243,9 @@ def lambda_handler(event, context):
 
 **Fix:** see [week-09/main.tf](./week-09/main.tf). It adds its own VPC module block, a security group for 8080 from `var.my_ip`, a `/ecs/property-api` log group with the `awslogs` driver, and a `depends_on` on the execution-role attachment.
 
-**Also:** Debug Lab 9.2 asks whether the container port matches *the target group's* port, but Lab 9.1 has no load balancer. Make that cause conditional ("if you've put an ALB in front").
+**Also:** reproduced Debug Lab 9.2's first cause on 2026-12-16. Without the execution policy, the Stopped reason is `ResourceInitializationError ... not authorized to perform: ecr:GetAuthorizationToken`, and there are **no container logs**, because the container never starts. The lab's "then check CloudWatch Logs" step only helps with app crashes, not this cause.
+
+Debug Lab 9.2 also asks whether the container port matches *the target group's* port, but Lab 9.1 has no load balancer. Make that cause conditional ("if you've put an ALB in front").
 
 ## 16. Week 9 Cleanup conflicts with Weeks 10 and 11
 
@@ -271,9 +273,9 @@ def lambda_handler(event, context):
 
 ## 19. Week 10, Debug Lab 10.2: the root cause may be wrong
 
-**Status:** to test (see [week-10/README.md](./week-10/README.md)).
+**Status:** tested 2026-12-16. With `permissions:` only at the workflow level, [run 49974098755](https://github.com/serene4444/IDX-Exchange-AWS-Cloud/actions/runs/49974098755) assumed the role and deployed successfully.
 
-**Problem:** the lab says permissions declared at the top of the workflow "don't automatically cascade" into jobs. As far as I know from GitHub's docs, top-level `permissions:` apply to every job that doesn't define its own block. The real failures are a missing `id-token: write`, or a job-level block that overrides the top-level one and leaves `id-token` out.
+**Problem:** the lab says permissions declared at the top of the workflow "don't automatically cascade" into jobs. They do: top-level `permissions:` apply to every job that doesn't define its own block. The real failures are a missing `id-token: write`, or a job-level block that overrides the top-level one and leaves `id-token` out.
 
 ## 20. Week 11, Lab 11.1: the Week 6 stress command doesn't apply to Fargate
 
@@ -283,9 +285,9 @@ def lambda_handler(event, context):
 
 ## 21. Week 11, Debug Lab 11.3: Container Insights isn't needed for this widget
 
-**Status:** to confirm (check whether the widget shows data before Insights is turned on).
+**Status:** tested 2026-12-16. With Container Insights off, `AWS/ECS` `CPUUtilization` kept arriving every minute while `ECS/ContainerInsights` had no data (details in [week-11/README.md](./week-11/README.md)).
 
-**Problem:** ECS publishes service-level `AWS/ECS` `CPUUtilization` and `MemoryUtilization` for Fargate services without Container Insights. Container Insights adds the separate `ECS/ContainerInsights` namespace, and it costs extra. So "No data" on this widget more likely means a dimension name or case mismatch, the wrong region, or a time range from before the service existed.
+**Problem:** ECS publishes service-level `AWS/ECS` `CPUUtilization` and `MemoryUtilization` for Fargate services with or without Container Insights. Container Insights adds the separate `ECS/ContainerInsights` namespace, and it costs extra. So "No data" on this widget more likely means a dimension name or case mismatch, the wrong region, or a time range from before the service existed.
 
 **Fix:** reorder the root causes, and keep Container Insights for task- and container-level metrics.
 
@@ -294,3 +296,19 @@ def lambda_handler(event, context):
 **Problem:** with Docker Desktop on Windows, `aws ecr get-login-password | docker login --username AWS --password-stdin <registry>` fails with *"error storing credentials - err: exit status 1, out: `The stub received bad data.`"*. Docker Desktop saves registry passwords in Windows Credential Manager, and the ECR token is longer than it accepts. The next `docker push` then fails with `no basic auth credentials`, which looks like an IAM problem but isn't.
 
 **Fix:** add to Common mistakes: *"On Windows, if `docker login` says 'The stub received bad data', use the Amazon ECR credential helper, or a separate `DOCKER_CONFIG` folder whose `config.json` holds the token under `auths`."* The second option is what [week-09/build.sh](./week-09/build.sh) does.
+
+## 23. Week 10, Lab 10.1, Step 67: GitHub's `sub` claim now includes numeric IDs
+
+**Status:** reproduced 2026-12-16.
+
+**Problem:** the role's trust condition `repo:<owner>/<repo>:ref:refs/heads/main` (or the handbook's `:*` version with `StringEquals`) no longer matches. GitHub's OIDC token sent `repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/main`. The run fails with exactly Debug Lab 10.2's symptom, even though `id-token: write` is set correctly, so the lab's root cause sends students to the wrong place.
+
+**Fix:** add to Step 67 and to Debug Lab 10.2: *"To see the exact `sub` GitHub sends, open CloudTrail → Event history → `AssumeRoleWithWebIdentity` → `userIdentity.userName`, and put that string in the trust condition."*
+
+## 24. Week 11, Lab 11.1: the alarm takes longer than "a few minutes", and emails need confirming first
+
+**Status:** observed 2026-12-16.
+
+**Problem:** the alarm needs two consecutive 1-minute averages over 70%. A 0.25 vCPU task under load averaged 45% and then 66% in its first two minutes, and ECS metrics reach CloudWatch about 2 minutes late, so the alarm fired **6.5 minutes** after the load started. Also, alarm history shows `Successfully executed action` even while the email subscription is `PendingConfirmation`, but nothing is delivered.
+
+**Fix:** tell students to run the load for at least 8 minutes, and to check `aws sns list-subscriptions-by-topic` shows a real subscription ARN (not `PendingConfirmation`) **before** starting the load.

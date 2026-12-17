@@ -53,11 +53,25 @@ Screenshot: _TODO `running-task.png`, the ECS console task page + the curl outpu
 
 ## Debug Lab 9.2: ECS task won't stay running
 
-_TODO: reproduce it._ Comment out `aws_iam_role_policy_attachment.ecs_execution` (and the `depends_on` that points at it), then `terraform apply`. In ECS → training-cluster → Tasks → Stopped, read the **Stopped reason**. Restore the attachment and apply again.
+**How I broke it:** detached `AmazonECSTaskExecutionRolePolicy` from `ecs-task-execution-role` with the CLI (the same as removing it by hand in the console), then forced a new deployment.
 
-- Stopped reason I saw: _TODO_
-- What the container logs showed: _TODO_
-- Lesson: _TODO, in my own words_
+**Stopped reason** (ECS → training-cluster → Tasks → Stopped), `stopCode: TaskFailedToStart`:
+
+```text
+ResourceInitializationError: unable to pull secrets or registry auth: execution resource retrieval failed:
+unable to retrieve ecr registry auth: ... api error AccessDeniedException:
+User: arn:aws:sts::604531678534:assumed-role/ecs-task-execution-role/2aeaba95... is not authorized to
+perform: ecr:GetAuthorizationToken on resource: * because no identity-based policy allows the
+ecr:GetAuthorizationToken action
+```
+
+**Container logs:** none. The task failed while ECS was preparing it, before the container existed, so nothing reached `/ecs/property-api`. For this cause, the Stopped reason is the only evidence.
+
+**What users saw:** nothing. ECS kept the old task running (`runningCount` stayed `1`), because the new one never became healthy. Without a deployment circuit breaker, though, ECS keeps launching and failing new tasks forever.
+
+**Fix:** `terraform apply`. The plan showed `aws_iam_role_policy_attachment.ecs_execution will be created`: the same drift detection as Week 8. A new deployment was stable 171 s later, still returning `{"status":"ok","version":"1.1"}`.
+
+**Lesson:** the Stopped reason names the missing permission and the exact role. "Task failed" isn't the answer. The execution role (what ECS uses to *start* the task) is separate from a task role (what the app uses at runtime), and this error is always the execution role.
 
 ## EC2 (Week 3) vs Fargate (this week)
 

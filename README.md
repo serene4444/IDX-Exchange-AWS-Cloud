@@ -17,9 +17,9 @@ The program doesn't build a new app every week. It hands you one small, working 
 | 6 | Load balancing & auto scaling | ✅ Done | [week-06/](./week-06/) |
 | 7 | Serverless & event-driven (Lambda, API Gateway, SQS) | ✅ Done | [week-07/](./week-07/) |
 | 8 | Infrastructure as Code (Terraform) | ✅ Done | [week-08/](./week-08/) |
-| 9 | Containers (Docker, ECR, ECS Fargate) | 🔄 Code ready, run pending | [week-09/](./week-09/) |
-| 10 | CI/CD (GitHub Actions + OIDC) | 🔄 Code ready, run pending | [week-10/](./week-10/) · [deploy.yml](./.github/workflows/deploy.yml) |
-| 11 | Observability, Well-Architected & cost | 🔄 Code ready, run pending | [week-11/](./week-11/) |
+| 9 | Containers (Docker, ECR, ECS Fargate) | 🔄 Labs run, screenshots + write-ups pending | [week-09/](./week-09/) |
+| 10 | CI/CD (GitHub Actions + OIDC) | 🔄 Labs run, screenshots + write-ups pending | [week-10/](./week-10/) · [deploy.yml](./.github/workflows/deploy.yml) |
+| 11 | Observability, Well-Architected & cost | 🔄 Labs run, screenshots + write-ups pending | [week-11/](./week-11/) |
 | 12 | Capstone: PropertyLite in production | ⏳ | |
 
 ## What I've done so far

@@ -1,6 +1,6 @@
 # Week 10: CI/CD with GitHub Actions + OIDC
 
-**Region:** us-east-1 · **Account:** `604531678534` (`intern01`) · **Date run:** _TODO_
+**Region:** us-east-1 · **Account:** `604531678534` (`intern01`) · **Date run:** 2026-12-16
 
 ## Where the workflow lives
 
@@ -32,13 +32,14 @@ Step 69: change `/health` in [propertylite/app.py](../propertylite/app.py) to re
 
 | Check | Result |
 | --- | --- |
-| Actions run is green | _TODO, link to the run_ |
-| ECS service event "has started 1 tasks" at the same time | _TODO_ |
-| `week-09/task-ip.sh` (new task, new IP) shows `"version": "1.1"` | _TODO_ |
+| Actions run is green | ✅ [run 49972489685](https://github.com/serene4444/IDX-Exchange-AWS-Cloud/actions/runs/49972489685), 3.5 min, every step green |
+| ECS service event "has started 1 tasks" at the same time | ✅ 22:03:24 started `f34b2e3d…`, 22:04:25 stopped the old task, 22:06:18 "deployment completed" |
+| `week-09/task-ip.sh` (new task, new IP) shows `"version": "1.1"` | ✅ `{"status":"ok","version":"1.1"}` from the new IP `3.219.234.193` (old task was `54.237.194.156`) |
 
 ## What I changed from the handbook and why
 
-- **Trust policy `sub` = `repo:serene4444/IDX-Exchange-AWS-Cloud:ref:refs/heads/main`.** The handbook uses a different repo name and `:*`, which lets any branch, PR or tag in the repo deploy. Its own Common-mistakes list warns against that.
+- **Trust policy `sub` = `repo:serene4444@145931132/IDX-Exchange-AWS-Cloud@1384363457:ref:refs/heads/main`.** That's one repo, `main` only, in the format GitHub now actually sends (see Debug Lab 10.2 below). The handbook uses a different repo name and `:*`, which lets any branch, PR or tag in the repo deploy. Its own Common-mistakes list warns against that.
+- **`actions/checkout@v7` and `configure-aws-credentials@v6`.** The `@v4` versions run on Node 20, which GitHub has deprecated; the first run warned about it.
 - **An inline policy instead of `AmazonECS_FullAccess` + `AmazonEC2ContainerRegistryPowerUser`.** The role can push to the `property-api` repo and update/describe the one `property-api-service`, nothing else. Only `ecr:GetAuthorizationToken` is `*`, because AWS doesn't support scoping it to a repo.
 - **`permissions:` on the job.** This gives `id-token: write` only to the job that needs it.
 - **`aws-actions/amazon-ecr-login`** instead of hardcoding the registry URL.
@@ -57,15 +58,24 @@ _TODO: rewrite in my own words. Points to cover:_
 
 ## Debug Lab 10.2: can't assume the role
 
-_TODO: reproduce._ Two ways to break it, one at a time, using **Actions → Run workflow**:
+This happened for real on the first pipeline run, with no need to break anything on purpose.
 
-1. Remove `id-token: write` from the job's `permissions:`. Expected: `configure-aws-credentials` fails before it reaches AWS, because GitHub won't issue a token.
-2. Put it back, and change the trust policy's `sub` to another branch (`refs/heads/dev`) and `terraform apply`. Expected: `Not authorized to perform sts:AssumeRoleWithWebIdentity`, the handbook's symptom.
+**Symptom:** [run 49972017043](https://github.com/serene4444/IDX-Exchange-AWS-Cloud/actions/runs/49972017043) failed at `configure-aws-credentials` with `Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity`.
 
-Also test the handbook's root cause: move `permissions:` to the workflow level only. As I understand GitHub's docs, workflow-level permissions _do_ apply to every job that doesn't set its own, so I expect this to still work. If it does, add it to the errata.
+**Diagnosis:**
+1. **GitHub side first** (the lab's advice): the job has `permissions: id-token: write`, and the action got far enough to call STS, so GitHub did issue a token.
+2. **AWS side:** the trust policy's `aud` was `sts.amazonaws.com`, correct. The `sub` was `repo:serene4444/IDX-Exchange-AWS-Cloud:ref:refs/heads/main`, which looked correct.
+3. **CloudTrail** → `AssumeRoleWithWebIdentity` events showed `AccessDenied`, and `userIdentity.userName` showed the `sub` GitHub actually sent:
+   ```
+   repo:serene4444@145931132/IDX-Exchange-AWS-Cloud@1384363457:ref:refs/heads/main
+   ```
+   GitHub now includes the owner's and repo's numeric IDs in the claim. `StringEquals` compares the whole string, so the old format never matched.
 
-- Error I saw: _TODO_
-- Lesson: _TODO_
+**Fix:** set `github_repo` in [main.tf](./main.tf) to `serene4444@145931132/IDX-Exchange-AWS-Cloud@1384363457` and `terraform apply` (1 changed). The next run went green.
+
+**Lesson:** don't guess what's in the token. CloudTrail records the exact `sub` of every failed `AssumeRoleWithWebIdentity`, and that's the string the trust policy has to match. The IDs are also a security improvement: if this repo were deleted and someone recreated it under the same name, it would get new IDs and couldn't assume the role.
+
+**The handbook's root cause, tested:** I moved `permissions:` to the workflow level only (none on the job) and pushed. [Run 49974098755](https://github.com/serene4444/IDX-Exchange-AWS-Cloud/actions/runs/49974098755) was **green**: workflow-level permissions *do* apply to jobs without their own block. I put the block back on the job anyway, because it gives `id-token: write` to only the job that needs it.
 
 ## Cleanup
 
