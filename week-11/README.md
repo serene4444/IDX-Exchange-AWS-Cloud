@@ -68,6 +68,10 @@ Pulled with `aws ce get-cost-and-usage` (each Cost Explorer API call costs $0.01
 
 **What surprised me:** the most expensive thing this week wasn't the app. It was **me checking the bill from the CLI**: each Cost Explorer API call costs $0.01. The Cost Explorer *console* is free. Running the app for an hour cost less than two API calls.
 
+**Billing home after teardown** (23:22, 2026-12-16): month-to-date **$0.00**, last month **$0.05** (matches the $0.045 November usage above). That's within the handbook's $0.00–$1.00 check.
+
+![Billing home after teardown](./billing-screenshot.png)
+
 _To do tomorrow (2026-12-17): open Billing → Cost Explorer → last 7 days → Group by Service, and confirm these numbers once they've posted._
 
 ### Rightsizing check (my substitute for Trusted Advisor)
