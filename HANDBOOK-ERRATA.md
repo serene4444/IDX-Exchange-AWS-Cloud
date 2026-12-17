@@ -312,3 +312,11 @@ Debug Lab 9.2 also asks whether the container port matches *the target group's* 
 **Problem:** the alarm needs two consecutive 1-minute averages over 70%. A 0.25 vCPU task under load averaged 45% and then 66% in its first two minutes, and ECS metrics reach CloudWatch about 2 minutes late, so the alarm fired **6.5 minutes** after the load started. Also, alarm history shows `Successfully executed action` even while the email subscription is `PendingConfirmation`, but nothing is delivered.
 
 **Fix:** tell students to run the load for at least 8 minutes, and to check `aws sns list-subscriptions-by-topic` shows a real subscription ARN (not `PendingConfirmation`) **before** starting the load.
+
+## 25. Week 4, Lab 4.2, Step 37 (and the Week 12 capstone): MySQL 8.0 now costs extra
+
+**Status:** checked 2026-12-16 with `aws rds describe-db-major-engine-versions`.
+
+**Problem:** Step 37 says *"Engine Version: MySQL 8.0.x (required)"*. RDS standard support for MySQL 8.0 ended on **2026-07-31**. A new 8.0 instance is enrolled in **RDS Extended Support**, which is billed per vCPU-hour *on top of* the instance price. For a `db.t3.micro` (2 vCPUs) that can cost more than the instance itself, and it doesn't show up as a separate line until the bill arrives.
+
+**Fix:** use **MySQL 8.4** (LTS, standard support until 2029-07-31). It has `ROW_NUMBER()` and everything else Lab 4.2 needs. Change Step 37 to *"MySQL 8.4.x (8.0 and earlier now incur Extended Support charges)"*. Also consider `db.t4g.micro` (Graviton), which is a little cheaper than `db.t3.micro`.

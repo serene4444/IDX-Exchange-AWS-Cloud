@@ -56,6 +56,23 @@ step "Wait for the service (2 tasks behind the ALB)"
 aws ecs wait services-stable --cluster propertylite --services property-api
 
 APP=$(terraform output -raw app_url)
+# Seen on 2026-12-17: on the service's FIRST deployment, ECS registered the tasks in the green
+# target group but left the prod listener rule at blue=100, so the ALB returned 503 with
+# healthy tasks. The first real blue/green deployment fixes the rule, so run one.
+if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$APP/health")" != "200" ]; then
+  step "First-deployment 503: running one blue/green deployment to fix the listener rule (~8 min)"
+  SVC_ARN=$(aws ecs describe-services --cluster propertylite --services property-api --query "services[0].serviceArn" --output text)
+  STARTED=$(date +%s)
+  aws ecs update-service --cluster propertylite --service property-api --force-new-deployment >/dev/null
+  for i in $(seq 1 80); do
+    STATUS=$(aws ecs list-service-deployments --service "$SVC_ARN" --cluster propertylite \
+      --created-at "{\"after\": $((STARTED - 5))}" --query "serviceDeployments[0].status" --output text)
+    echo "$(date +%T) $STATUS"
+    [ "$STATUS" = "SUCCESSFUL" ] && break
+    case "$STATUS" in ROLLBACK*|STOPPED) echo "Deployment ended $STATUS"; exit 1 ;; esac
+    sleep 15
+  done
+fi
 step "Verify $APP"
 curl -s "$APP/health"; echo
 curl -s "$APP/properties/R100234"; echo

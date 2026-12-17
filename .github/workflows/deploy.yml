@@ -12,9 +12,10 @@ on:
 env:
   AWS_REGION: us-east-1
   ROLE_ARN: arn:aws:iam::604531678534:role/github-actions-deploy-role
-  ECR_REPO: property-api
-  CLUSTER: training-cluster
-  SERVICE: property-api-service
+  # Week 12 capstone (week-12/infra). Weeks 9-11 used property-api / training-cluster / property-api-service.
+  ECR_REPO: propertylite
+  CLUSTER: propertylite
+  SERVICE: property-api
 
 jobs:
   deploy:
@@ -43,9 +44,28 @@ jobs:
           docker push "$REGISTRY/$ECR_REPO:latest"
           docker push "$REGISTRY/$ECR_REPO:$GITHUB_SHA"
 
-      - name: Redeploy ECS service
-        run: aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" --force-new-deployment
+      # Starts a blue/green deployment: green tasks come up behind the test listener, prod
+      # traffic shifts, then a 5-minute bake time with automatic rollback on alarm.
+      - name: Start blue/green deployment
+        run: |
+          echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+          aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" --force-new-deployment > /dev/null
 
-      #   Without this, the run goes green when the deploy STARTS, even if the new task crashes.
-      - name: Wait for the new task to be running
-        run: aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
+      # Not `aws ecs wait services-stable`: after an automatic ROLLBACK the service is stable
+      # again (on the old version), so the run would go green on a failed deploy. Instead,
+      # wait for this deployment's own final status and fail unless it's SUCCESSFUL.
+      - name: Wait for the deployment result
+        run: |
+          SVC_ARN=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" --query "services[0].serviceArn" --output text)
+          for i in $(seq 1 80); do   # up to 20 minutes
+            read -r ARN STATUS <<< "$(aws ecs list-service-deployments --service "$SVC_ARN" --cluster "$CLUSTER"               --created-at "{\"after\": $((STARTED - 5))}"               --query "serviceDeployments[0].[serviceDeploymentArn,status]" --output text)"
+            echo "$(date +%T) $STATUS"
+            case "$STATUS" in
+              SUCCESSFUL) echo "Deployed: $ARN"; exit 0 ;;
+              ROLLBACK_SUCCESSFUL|ROLLBACK_FAILED|STOPPED)
+                aws ecs describe-service-deployments --service-deployment-arns "$ARN"                   --query "serviceDeployments[0].[status,statusReason,rollback.reason]" --output text
+                echo "::error::Deployment did not succeed ($STATUS)"; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Timed out waiting for the deployment"; exit 1
