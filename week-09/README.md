@@ -49,7 +49,9 @@
 
 **Fix used in [build.sh](./build.sh):** a throwaway `DOCKER_CONFIG` folder whose `config.json` already contains the ECR token under `auths`. When the config has `auths`, Docker reads them from the file and never calls Credential Manager. My normal `~/.docker/config.json` is untouched. (`DOCKER_HOST` points at Docker Desktop's engine pipe, because the throwaway config has no `currentContext`.)
 
-Screenshot: _TODO `running-task.png`, the ECS console task page + the curl output_
+![Running task: CLI capture](./running-task.png)
+
+_CLI capture rendered from the real command output at 22:32 CST (after the Week 10 deploys, so it's task `89726878…` serving v1.1). TODO: add an ECS console screenshot of the task page as `running-task-console.png`._
 
 ## Debug Lab 9.2: ECS task won't stay running
 

@@ -26,13 +26,17 @@ aws cloudwatch describe-alarms --alarm-names high-cpu-property-api --query "Metr
 | Check | Result |
 | --- | --- |
 | `describe-alarms` before load | `INSUFFICIENT_DATA` at creation → `OK` at 22:07:29 |
-| Dashboard renders CPU | ✅ idle ≈ 0.04% · screenshot: _TODO `dashboard.png`_ |
+| Dashboard renders CPU | ✅ idle ≈ 0.04%, graph below |
 | Load | `load.py`, 20 threads, 480 s: 88,401 requests, 0 errors, ~184 req/s |
 | Peak CPU during load | 76.6% average / 81.3% max per minute (0.25 vCPU task) |
 | Alarm → `ALARM`, time from load start | `OK → ALARM` at **22:13:29**, about 6.5 min after the load began (22:07) |
 | Alarm → `OK` after the load | `ALARM → OK` at 22:16:29 |
 | SNS actions | All 3 state changes show `Successfully executed action ...:training-alerts` in alarm history |
-| Alarm email received | The subscription was still `PendingConfirmation` during the load test, so those 3 notifications had nowhere to go. After confirming, `set-alarm-state ... ALARM` at 22:29:25 → `Successfully executed action`, email delivered. Screenshot: _TODO `alarm-email.png`_ |
+| Alarm email received | The subscription was still `PendingConfirmation` during the load test, so those 3 notifications had nowhere to go. After confirming, `set-alarm-state ... ALARM` at 22:29:25 → `Successfully executed action`, both emails arrived from AWS Notifications: **"ALARM: high-cpu-property-api"** at 22:29:25 and **"OK"** at 22:30:36. Screenshot: _TODO `alarm-email.png` (crop out the email address)_ |
+
+![ECS CPU during the load test](./dashboard.png)
+
+_Rendered by CloudWatch itself (`aws cloudwatch get-metric-widget-image`) from the same metric as the dashboard widget, with the 70% alarm threshold drawn in._
 
 **Why it took 6.5 minutes, not 2:** the first load minute averaged 45% and the second 66% (the task warming up and the minute boundaries). The alarm needs **2 consecutive 1-minute averages > 70%**, which first happened at 22:09–22:10. ECS metrics also reach CloudWatch a couple of minutes late, and the alarm evaluates on its own schedule.
 
