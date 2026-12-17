@@ -32,11 +32,15 @@ aws cloudwatch describe-alarms --alarm-names high-cpu-property-api --query "Metr
 | Alarm → `ALARM`, time from load start | `OK → ALARM` at **22:13:29**, about 6.5 min after the load began (22:07) |
 | Alarm → `OK` after the load | `ALARM → OK` at 22:16:29 |
 | SNS actions | All 3 state changes show `Successfully executed action ...:training-alerts` in alarm history |
-| Alarm email received | The subscription was still `PendingConfirmation` during the load test, so those 3 notifications had nowhere to go. After confirming, `set-alarm-state ... ALARM` at 22:29:25 → `Successfully executed action`, both emails arrived from AWS Notifications: **"ALARM: high-cpu-property-api"** at 22:29:25 and **"OK"** at 22:30:36. Screenshot: _TODO `alarm-email.png` (crop out the email address)_ |
+| Alarm email received | The subscription was still `PendingConfirmation` during the load test, so those 3 notifications had nowhere to go. After confirming, `set-alarm-state ... ALARM` at 22:29:25 → `Successfully executed action`, both emails arrived from AWS Notifications: **"ALARM: high-cpu-property-api"** at 22:29:25 and **"OK"** at 22:30:36. See `alarm-email.png` below. |
 
 ![ECS CPU during the load test](./dashboard.png)
 
 _Rendered by CloudWatch itself (`aws cloudwatch get-metric-widget-image`) from the same metric as the dashboard widget, with the 70% alarm threshold drawn in._
+
+![Alarm email from SNS](./alarm-email.png)
+
+_The ALARM email (Gmail, cropped to the message body)._
 
 **Why it took 6.5 minutes, not 2:** the first load minute averaged 45% and the second 66% (the task warming up and the minute boundaries). The alarm needs **2 consecutive 1-minute averages > 70%**, which first happened at 22:09–22:10. ECS metrics also reach CloudWatch a couple of minutes late, and the alarm evaluates on its own schedule.
 
