@@ -11,6 +11,11 @@ terraform destroy -var "my_ip=0.0.0.0/32"   # my_ip has no default; any value wo
 aws ecr delete-repository --repository-name property-api --force >/dev/null \
   && echo "Deleted ECR repo property-api" || echo "ECR repo property-api already gone"
 
+# Container Insights creates this log group itself, so Terraform doesn't know about it.
+MSYS_NO_PATHCONV=1 aws logs delete-log-group \
+  --log-group-name /aws/ecs/containerinsights/training-cluster/performance 2>/dev/null \
+  && echo "Deleted Container Insights log group" || echo "Container Insights log group already gone"
+
 echo "--- Leftover check (all should be empty) ---"
 echo "ECS clusters:  $(aws ecs list-clusters --query 'clusterArns' --output text)"
 echo "ECR repos:     $(aws ecr describe-repositories --query 'repositories[].repositoryName' --output text)"
