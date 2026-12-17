@@ -55,13 +55,31 @@ Pulled with `aws ce get-cost-and-usage` (each Cost Explorer API call costs $0.01
 | Nov 2026 | $0.045375 | −$0.045375 | $0.00 | **EC2 – Other $0.045** (Week 8's NAT Gateway, ~1 h at $0.045/h) + **VPC $0.000375** (public IPv4 addresses) |
 | Dec 1–16 | $0.00 so far | | $0.00 | Today's Fargate, ECR and CloudWatch use isn't posted yet: Cost Explorer can lag up to 24 h |
 
-**Top cost drivers this week, expected once they post:**
+**This week's cost, calculated from list prices** (Cost Explorer hadn't posted it yet at 23:00 the same night):
 
-1. **Fargate**: 0.25 vCPU + 0.5 GB for about 1 hour, about $0.012/h.
-2. **VPC public IPv4**: the task's public IP at $0.005/h.
-3. **CloudWatch**: the dashboard (3 free per account), 1 alarm (10 free), and Container Insights metrics, which are billed as custom metrics.
+| # | Service | Usage | Price (us-east-1) | Cost |
+| --- | --- | --- | --- | --- |
+| 1 | **Cost Explorer API** | 5 `get-cost-and-usage` calls | $0.01 per request | **$0.05** |
+| 2 | **Fargate** | 0.25 vCPU + 0.5 GB × ~0.9 h (21:57–22:49), plus brief overlap during 4 deploys | $0.04048/vCPU-h + $0.004445/GB-h = $0.0123/h | **≈ $0.012** |
+| 3 | **VPC public IPv4** | 1 task IP × ~0.9 h | $0.005/h | **≈ $0.005** |
+| – | CloudWatch | 1 dashboard, 1 alarm (both inside the free tier); Container Insights metrics, billed per metric and prorated by the hour | | ≈ a cent or less |
+| – | ECR, GitHub Actions | ~50 MB image for an hour; public-repo Actions minutes | | ≈ $0 |
+| | **Total** | | | **≈ $0.07**, before credits |
 
-_TODO: re-run tomorrow, or check the console under Billing → Cost Explorer, Group by Service, last 7 days, and replace the estimate with real numbers._
+**What surprised me:** the most expensive thing this week wasn't the app. It was **me checking the bill from the CLI**: each Cost Explorer API call costs $0.01. The Cost Explorer *console* is free. Running the app for an hour cost less than two API calls.
+
+_To do tomorrow (2026-12-17): open Billing → Cost Explorer → last 7 days → Group by Service, and confirm these numbers once they've posted._
+
+### Rightsizing check (my substitute for Trusted Advisor)
+
+CloudWatch keeps metrics for 15 days after the resources are gone, so I checked the task's real usage over its whole life (21:57–22:49):
+
+| Metric | Average | Peak | Verdict |
+| --- | --- | --- | --- |
+| CPUUtilization | 9.2% | 82.8% (load test) | Right-sized: idle most of the time, but the 0.25 vCPU limit was reached under ~184 req/s. Scale out (more tasks), not up. |
+| MemoryUtilization | 3.8% | 4.4% (~23 MB of 512 MB) | Over-provisioned on paper, but **512 MB is the smallest memory Fargate allows with 0.25 vCPU**, so it can't go lower. |
+
+Conclusion: this is already the smallest, cheapest Fargate size. To cut cost further, run fewer hours (scale to 0 or tear down, which I do) or use Graviton/ARM64 Fargate, which is about 20% cheaper. A bigger size wouldn't help.
 
 **Trusted Advisor:** `aws support describe-trusted-advisor-checks` returns `SubscriptionRequiredException`: the API needs Business Support or higher. On Basic support the console only shows the core checks, and "Low Utilization Amazon EC2 Instances" isn't one of them. There are no EC2 instances this week anyway.
 
