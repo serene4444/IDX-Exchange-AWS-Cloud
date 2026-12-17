@@ -86,4 +86,4 @@ ecr:GetAuthorizationToken action
 
 ## Cleanup
 
-Not yet: Weeks 10 and 11 use this same service. When they're done: `./week-09/teardown.sh`.
+Torn down 2026-12-16 after Weeks 10 and 11 (they used this same service): `./week-11/teardown-monitoring.sh`, `terraform destroy` in `week-10/`, then [teardown.sh](./teardown.sh). Terraform destroyed 24 resources; the ECR repo and the Container Insights log group were deleted, and the leftover check was empty.
