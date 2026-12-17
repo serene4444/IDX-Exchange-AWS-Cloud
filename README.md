@@ -17,9 +17,9 @@ The program doesn't build a new app every week. It hands you one small, working 
 | 6 | Load balancing & auto scaling | ✅ Done | [week-06/](./week-06/) |
 | 7 | Serverless & event-driven (Lambda, API Gateway, SQS) | ✅ Done | [week-07/](./week-07/) |
 | 8 | Infrastructure as Code (Terraform) | ✅ Done | [week-08/](./week-08/) |
-| 9 | Containers (Docker, ECR, ECS Fargate) | ⏭️ Next | |
-| 10 | CI/CD (GitHub Actions + OIDC) | ⏳ | |
-| 11 | Observability, Well-Architected & cost | ⏳ | |
+| 9 | Containers (Docker, ECR, ECS Fargate) | 🔄 Code ready, run pending | [week-09/](./week-09/) |
+| 10 | CI/CD (GitHub Actions + OIDC) | 🔄 Code ready, run pending | [week-10/](./week-10/) · [deploy.yml](./.github/workflows/deploy.yml) |
+| 11 | Observability, Well-Architected & cost | 🔄 Code ready, run pending | [week-11/](./week-11/) |
 | 12 | Capstone: PropertyLite in production | ⏳ | |
 
 ## What I've done so far
@@ -97,6 +97,10 @@ week-05/          VPC build/teardown scripts, diagram, traffic-path write-up
 week-06/          ALB + ASG build/teardown scripts, load test report with CloudWatch graphs
 week-07/          Lambda code, least-privilege role policy, API/SQS scripts, curl collection
 week-08/          Terraform VPC (main.tf + lock file), plan/apply/destroy + state write-up
+week-09/          Dockerfile, ECS Fargate Terraform, build/verify/teardown scripts
+week-10/          GitHub OIDC provider + least-privilege deploy role (Terraform), OIDC write-up
+week-11/          CloudWatch dashboard + alarm scripts, load generator, Well-Architected review
+.github/workflows/  deploy.yml: build -> ECR -> ECS redeploy on push to main
 HANDBOOK-ERRATA.md  Handbook corrections found while doing the labs
 ```
 

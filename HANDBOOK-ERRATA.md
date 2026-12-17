@@ -1,4 +1,4 @@
-# Handbook Errata: Weeks 0–7
+# Handbook Errata: Weeks 0–11
 
 Corrections to the *IDX Exchange AWS Cloud Engineer Track Intern Handbook*, found while working through the labs. Each entry gives the location, the problem, and copy-paste-ready replacement text. Step numbers follow the handbook's continuous numbering (1–81).
 
@@ -223,3 +223,68 @@ def lambda_handler(event, context):
 ## 13. Week 6, Step 58: the first ASG in an account can fail to get a scaling policy
 
 **Not a handbook bug, but worth a Common-mistakes line.** Creating the first Auto Scaling group in an account also creates the `AWSServiceRoleForAutoScaling` service-linked role. For about 20 seconds afterward, `put-scaling-policy` fails with `ServiceLinkedRoleFailure: ... not yet ready for use`. Wait and retry.
+
+## 14. Week 9, Lab 9.1: the Dockerfile doesn't build
+
+**Status:** known Docker behavior; to confirm on first build.
+
+**Problem:** `COPY app.py rets_property_sample.csv .` has two sources. Docker then requires the destination to be a directory ending in `/`, and fails with *"When using COPY with more than one source file, the destination must be a directory and end with a /"*.
+
+**Fix:** `COPY app.py rets_property_sample.csv ./`. Full corrected file: [week-09/Dockerfile](./week-09/Dockerfile).
+
+## 15. Week 9, Lab 9.1: the Terraform has no security group, no logs, and no VPC
+
+**Status:** found while writing the config; to confirm on apply.
+
+**Problem:**
+- The service's `network_configuration` has no `security_groups`, so the task gets the VPC's **default** SG, which only allows traffic from members of that same SG. The final `curl` to port 8080 times out.
+- The task definition has no `logConfiguration`, so Debug Lab 9.2's "check CloudWatch Logs for the container's actual output" finds nothing.
+- It references `module.vpc`, but Week 8's cleanup destroyed that VPC.
+
+**Fix:** see [week-09/main.tf](./week-09/main.tf). It adds its own VPC module block, a security group for 8080 from `var.my_ip`, a `/ecs/property-api` log group with the `awslogs` driver, and a `depends_on` on the execution-role attachment.
+
+**Also:** Debug Lab 9.2 asks whether the container port matches *the target group's* port, but Lab 9.1 has no load balancer. Make that cause conditional ("if you've put an ALB in front").
+
+## 16. Week 9 Cleanup conflicts with Weeks 10 and 11
+
+**Problem:** Week 9's cleanup deletes the service, cluster and ECR repo. Week 10's pipeline pushes to that repo and redeploys that service, and Week 11's dashboard and alarm watch it.
+
+**Fix:** move Week 9's cleanup to the end of Week 11, or tell students to redeploy Week 9 before starting Week 10.
+
+## 17. Week 10, Lab 10.1: the workflow path, trust policy and permissions
+
+**Problem:**
+- **Deliverable path:** `week-10/.github/workflows/deploy.yml` never runs. GitHub only reads workflows from `.github/workflows/` at the **repo root**.
+- **Step 67 trust condition:** `repo:<your-username>/aws-cloud-engineer-journey:*` hardcodes a repo name students may not use, and `:*` lets every branch, tag and PR deploy. The Common mistakes list warns against that same breadth.
+- **Step 67 policies:** `AmazonECS_FullAccess` + `AmazonEC2ContainerRegistryPowerUser` can do far more than one push and one redeploy.
+
+**Fix:**
+- Deliverable: `.github/workflows/deploy.yml` (repo root).
+- Trust condition: `StringEquals` on `token.actions.githubusercontent.com:sub` = `repo:<owner>/<repo>:ref:refs/heads/main`.
+- Policy: least privilege, as in [week-10/main.tf](./week-10/main.tf). `ecr:GetAuthorizationToken` on `*`, push actions on the one repo, and `ecs:UpdateService` + `ecs:DescribeServices` on the one service.
+
+## 18. Week 10, Lab 10.1: a green run doesn't mean the deploy worked
+
+**Problem:** `aws ecs update-service --force-new-deployment` returns as soon as the deployment *starts*. If the new image crashes, the run is still green. Also, "You'll know it worked when" uses `curl http://<alb-or-task-ip>/health` with no port. There's no ALB, so it needs `:8080`. And with no ALB, the new task has a **new public IP**, so the old IP stops answering.
+
+**Fix:** add a final step `aws ecs wait services-stable --cluster training-cluster --services property-api-service`. Change the check to `curl http://<new-task-ip>:8080/health` and say to look up the IP again after the deploy.
+
+## 19. Week 10, Debug Lab 10.2: the root cause may be wrong
+
+**Status:** to test (see [week-10/README.md](./week-10/README.md)).
+
+**Problem:** the lab says permissions declared at the top of the workflow "don't automatically cascade" into jobs. As far as I know from GitHub's docs, top-level `permissions:` apply to every job that doesn't define its own block. The real failures are a missing `id-token: write`, or a job-level block that overrides the top-level one and leaves `id-token` out.
+
+## 20. Week 11, Lab 11.1: the Week 6 stress command doesn't apply to Fargate
+
+**Problem:** "reuse the stress command from Week 6" means running `stress` on an instance. You can't SSH into a Fargate task, and the image doesn't contain `stress`.
+
+**Fix:** generate load from outside with many parallel requests, for example [week-11/load.py](./week-11/load.py). Mention `aws cloudwatch set-alarm-state` as a way to test just the SNS email path.
+
+## 21. Week 11, Debug Lab 11.3: Container Insights isn't needed for this widget
+
+**Status:** to confirm (check whether the widget shows data before Insights is turned on).
+
+**Problem:** ECS publishes service-level `AWS/ECS` `CPUUtilization` and `MemoryUtilization` for Fargate services without Container Insights. Container Insights adds the separate `ECS/ContainerInsights` namespace, and it costs extra. So "No data" on this widget more likely means a dimension name or case mismatch, the wrong region, or a time range from before the service existed.
+
+**Fix:** reorder the root causes, and keep Container Insights for task- and container-level metrics.

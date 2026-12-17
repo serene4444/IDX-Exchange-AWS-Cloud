@@ -72,6 +72,12 @@ resource "aws_security_group" "property_api" {
 
 resource "aws_ecs_cluster" "training" {
   name = "training-cluster"
+
+  # Week 11 (Debug Lab 11.3): per-task/container metrics in the ECS/ContainerInsights namespace.
+  setting {
+    name  = "containerInsights"
+    value = "enabled"
+  }
 }
 
 # Execution role = what ECS uses to START the task (pull the image, write logs).
