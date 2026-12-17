@@ -49,12 +49,23 @@ Step 69: change `/health` in [propertylite/app.py](../propertylite/app.py) to re
 
 ## Why OIDC is safer than access keys in GitHub secrets
 
-_TODO: rewrite in my own words. Points to cover:_
+The old way to let GitHub Actions deploy to AWS is to create an IAM user, generate an access key, and paste it into the repo's secrets. That key is a password that never expires on its own. It's valid until someone remembers to rotate or delete it, which in practice can be years. Anything that leaks it has the same access my pipeline has, for as long as the key lives. That could be a debug `echo` in a log, a malicious third-party action, or someone with access to the repo settings.
 
-- **Nothing long-lived to steal.** An access key works until someone rotates it, possibly years. If it leaks through a log, a fork, a compromised action or a copied secret, the attacker has standing access. With OIDC, GitHub signs a token per job; AWS STS exchanges it for credentials that expire in about an hour.
-- **The trust is scoped to _where_ the code runs.** AWS checks the token's `aud` (`sts.amazonaws.com`) and `sub` (this repo, `main` branch). A fork, another branch or another repo gets a token with a different `sub`, and `AssumeRoleWithWebIdentity` is denied.
-- **No rotation chores.** Nobody has to rotate, store or revoke keys. Remove the role or the provider and access is gone.
-- **Auditable.** CloudTrail shows each `AssumeRoleWithWebIdentity` with the repo and ref, instead of one IAM user doing everything.
+With OIDC, there is **no stored secret at all**. My repo's secrets page is empty. Here's what happens on every run instead:
+
+1. The job asks GitHub for an identity token. It can only do that because the job has `permissions: id-token: write`.
+2. GitHub signs a short JWT that says *who* is asking: `aud: sts.amazonaws.com`, and a `sub` naming the exact repo and branch.
+3. AWS STS checks the signature against the OIDC provider I registered, then compares `aud` and `sub` with the role's trust policy.
+4. If both match exactly, STS returns credentials that expire after about an hour. If not, `AssumeRoleWithWebIdentity` is denied.
+
+Why that's safer:
+
+- **Nothing long-lived to steal.** Even if a run's credentials leaked, they'd be useless within the hour.
+- **Access is tied to _where_ the code runs, not to who holds a key.** Only `main` of this repo can assume the role. A fork, a pull request, another branch or another repo gets a different `sub`, and STS says no. I saw how strict this is firsthand: my first run was denied because GitHub's `sub` had numeric IDs in it that my policy didn't expect (Debug Lab 10.2 below).
+- **The IDs protect against a renamed or recreated repo.** If this repo were deleted and someone created a new one with the same name, it would have a different repo ID and couldn't use my role.
+- **Least privilege is easy to keep.** The role can push to one ECR repo and update one ECS service. Even a fully valid token can't touch anything else in the account.
+- **Nothing to rotate, and easy to revoke.** Deleting the role or the OIDC provider cuts off access immediately. There are no copies of a key floating around.
+- **Better audit trail.** CloudTrail logs every `AssumeRoleWithWebIdentity` with the repo and branch in it, including the failed attempts. That's how I found the `sub` mismatch.
 
 ## Debug Lab 10.2: can't assume the role
 

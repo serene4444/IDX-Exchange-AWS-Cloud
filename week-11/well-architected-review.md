@@ -1,19 +1,26 @@
 # Well-Architected Review: PropertyLite (capstone in progress)
 
-**Reviewed:** _TODO date_ · **Scope:** what's deployed after Weeks 9–11: one Fargate task in a public subnet, no load balancer, data from the CSV baked into the image, GitHub Actions deploys through OIDC, CloudWatch dashboard + CPU alarm. Terraform state is local.
+**Reviewed:** 2026-12-16 · **Scope:** what was running at the end of Week 11. That's one Fargate task (0.25 vCPU / 0.5 GB) in a public subnet with a public IP and no load balancer. The data comes from a CSV baked into the image. GitHub Actions deploys through OIDC, and there's a CloudWatch dashboard plus a CPU alarm with email. Terraform state is a local file.
 
-**Score:** 1 = not addressed, 3 = partly, 5 = production-ready.
+**Score:** 1 = not addressed, 3 = partly there, 5 = production-ready.
 
-| Pillar | Score | What's already good | Biggest gap | Fix (planned for Week 12) |
+| Pillar | Score | What's already good | Biggest gap | Fix (Week 12) |
 | --- | --- | --- | --- | --- |
-| Operational Excellence | 3 | Infra in Terraform; push to `main` is the only deploy path; logs in CloudWatch | Terraform state is a local file: no locking, no history, and only my laptop can apply | Remote backend: S3 bucket (versioned) + state locking |
-| Security | 3 | OIDC instead of access keys; deploy role scoped to one repo and one service; 8080 open to my IP only | The task has a public IP and sits directly on the internet; no HTTPS | Tasks in private subnets behind an ALB; only the ALB's SG can reach 8080; HTTPS listener with an ACM certificate |
-| Reliability | 2 | ECS replaces a crashed task to keep `desired_count = 1` | One task in one AZ: an AZ outage or a bad deploy means downtime, and a new task gets a new IP | `desired_count = 2` across 2 AZs behind an ALB with health checks; deployment circuit breaker with rollback |
-| Performance Efficiency | 2 | Small image; Fargate size can change with one line | Flask's development server is single-threaded and re-reads the CSV on every request | Run under gunicorn with several workers; read from RDS/DynamoDB (the capstone's required change) |
-| Cost Optimization | 4 | Smallest Fargate size (0.25 vCPU / 0.5 GB); no NAT Gateway; logs kept 7 days; teardown scripts | Old images pile up in ECR (every deploy pushes a `:<sha>` tag) | ECR lifecycle policy: keep the last 10 images |
-| Sustainability | 3 | Serverless containers, no idle instances; torn down between sessions | Always-on task even when nobody calls the API | Scale to 0 outside working hours with a scheduled scaling action; consider Graviton (ARM64) Fargate |
+| Operational Excellence | 3 | Everything is in Terraform. A push to `main` is the only way code ships, and the run only goes green if the new task actually becomes stable. Logs go to CloudWatch. | Terraform state lives only on my laptop. There's no locking or history, and nobody else could safely run `apply`. | Remote state in a versioned S3 bucket with state locking. |
+| Security | 3 | No AWS keys anywhere: CI uses OIDC with a role limited to one repo branch, one ECR repo and one ECS service. Port 8080 only accepts my IP. | The task sits directly on the internet with a public IP, over plain HTTP. | Move tasks to private subnets behind an ALB, allow 8080 only from the ALB's security group, and add an HTTPS listener with an ACM certificate. |
+| Reliability | 2 | ECS keeps `desired_count = 1`. In Debug Lab 9.2 the old task kept serving while the new one failed, so users saw no outage. | One task in one AZ. If that AZ or task goes down, so does the API. Every deploy also gave the app a **new IP**; I saw four different IPs tonight. A bad image retries forever, because there's no circuit breaker. | Two tasks across two AZs behind an ALB with health checks, which gives one stable DNS name. Add a deployment circuit breaker with automatic rollback. |
+| Performance Efficiency | 2 | The image is small, and changing the Fargate size is a one-line edit. | The load test (~184 req/s) pushed CPU to ~77%. The app uses Flask's development server and re-reads the CSV file on **every** request. | Run under gunicorn, load the data once (or read from RDS/DynamoDB, the capstone's required change), and add target-tracking autoscaling on CPU. |
+| Cost Optimization | 4 | Smallest Fargate size, no NAT Gateway, 7-day log retention, and teardown scripts for every week. November's total was $0.045, all covered by credits. | ECR keeps every image forever, because each deploy pushes a new `:<commit-sha>` tag. | ECR lifecycle policy that keeps the last 10 images. |
+| Sustainability | 3 | No servers sit idle the way an EC2 instance would. Fargate only bills for what the task reserves, and I tear everything down between sessions. | The task runs 24/7 even when nobody is calling the API. | Scheduled scaling to 0 outside working hours; try Graviton (ARM64) Fargate, which uses less energy for the same work. |
 
-## Notes
+## What I'd fix first, and why
 
-- _TODO: in my own words, which gap I'd fix first and why._
-- The capstone's "choose 2" items map onto these gaps: blue/green → Reliability, Secrets Manager → Security, backup/restore drill and DR runbook → Reliability.
+**Reliability, by putting an ALB in front of two tasks in two AZs.** It's tied for my lowest score, and it fixes three problems at once:
+
+- One task in one AZ is a single point of failure.
+- The app's address changes on every deploy, so nothing could depend on it.
+- The ALB is also what the Security fix needs (private subnets, HTTPS) and what blue/green deploys need.
+
+So one change moves two pillars and unblocks a capstone depth item.
+
+The capstone's "choose 2" items line up with these gaps: blue/green deploys → Reliability, Secrets Manager → Security, and the backup/restore drill and DR runbook → Reliability.
